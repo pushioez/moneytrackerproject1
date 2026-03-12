@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Финансовая дисциплина</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Setup Screen -->
+  <main data-screen="setup" class="screen screen-setup">
+    <div class="setup-content">
+      <h1 class="app-title">Финансовая дисциплина</h1>
+      <p class="subtitle">Контролируйте темп сжигания бюджета. Доживите до конца месяца.</p>
+      <form id="setup-form" class="glass card setup-card">
+        <label for="monthly-budget">Месячный бюджет</label>
+        <input type="text" id="monthly-budget" inputmode="numeric" placeholder="60000" autocomplete="off">
+        <label for="cycle-start">Начало цикла</label>
+        <input type="date" id="cycle-start">
+        <label for="cycle-end">Конец цикла</label>
+        <input type="date" id="cycle-end">
+        <button type="submit" class="glass btn-main">Запустить дисциплину</button>
+      </form>
+      <div id="setup-error" class="glass error-widget" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <!-- Dashboard -->
+  <main data-screen="dashboard" class="screen screen-dashboard">
+    <div id="dashboard-bg" class="dashboard-bg"></div>
+    <div class="dashboard-content">
+      <!-- Burn Rate Widget -->
+      <section id="burn-widget" class="glass widget burn-widget" aria-label="Темп сжигания бюджета">
+        <h2 class="widget-title">Темп сжигания бюджета</h2>
+        <div class="burn-row">
+          <span class="burn-label">Можно потратить сегодня</span>
+          <span id="allowed-today" class="burn-value">0</span>
+        </div>
+        <div class="burn-row">
+          <span class="burn-label">Потрачено сегодня</span>
+          <span id="spent-today" class="burn-value">0</span>
+        </div>
+        <div class="burn-row deviation-row">
+          <span class="burn-label">Отклонение</span>
+          <span id="deviation" class="burn-value">0%</span>
+        </div>
+      </section>
+
+      <!-- Survival Progress Bar -->
+      <section id="survival-bar-wrap" class="glass widget survival-wrap" aria-label="Прогресс выживания">
+        <div class="survival-header">
+          <span class="survival-label">Оставшийся бюджет</span>
+          <span id="survival-percent" class="survival-percent">100%</span>
+        </div>
+        <div id="survival-bar" class="survival-bar">
+          <div id="survival-fill" class="survival-fill"></div>
+        </div>
+      </section>
+
+      <!-- Remaining Budget Widget -->
+      <section class="glass widget remaining-widget" aria-label="Оставшийся бюджет">
+        <div class="remaining-row">
+          <span class="remaining-label">Осталось</span>
+          <span id="remaining-total" class="remaining-value">0</span>
+        </div>
+        <div class="remaining-row">
+          <span class="remaining-label">Дней до конца</span>
+          <span id="days-left" class="remaining-value">0</span>
+        </div>
+        <div class="remaining-row">
+          <span class="remaining-label">Лимит в день</span>
+          <span id="daily-allowed" class="remaining-value">0</span>
+        </div>
+      </section>
+
+      <!-- Buttons -->
+      <div class="dashboard-actions">
+        <button id="btn-add-expense" class="glass btn-dash" type="button">Добавить расход</button>
+        <button id="btn-add-recurring" class="glass btn-dash" type="button">Добавить регулярный расход</button>
+        <button id="btn-details" class="glass btn-dash" type="button">Детали</button>
+        <button id="btn-reset" class="glass btn-dash btn-reset" type="button">Сбросить цикл</button>
+      </div>
+
+      <!-- Expenses list -->
+      <section class="glass widget expenses-widget" aria-label="Список расходов">
+        <h2 class="widget-title">Расходы</h2>
+        <div id="expenses-items" class="expenses-items"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal: Add Expense -->
+  <div id="modal-expense" class="modal">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel glass">
+      <h3>Добавить расход</h3>
+      <label for="expense-amount">Сумма</label>
+      <input type="text" id="expense-amount" inputmode="numeric" placeholder="0">
+      <label for="expense-comment">Комментарий (опционально)</label>
+      <input type="text" id="expense-comment" placeholder="Необязательно">
+      <div class="modal-actions">
+        <button id="expense-cancel" class="glass btn-secondary" type="button">Отмена</button>
+        <button id="expense-save" class="glass btn-main" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Details (chart + prediction) -->
+  <div id="modal-details" class="modal">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel glass details-panel">
+      <h3>Детали</h3>
+      <p id="prediction-msg" class="prediction-msg"></p>
+      <div class="chart-container">
+        <svg id="details-chart" class="details-chart" viewBox="0 0 300 120" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <p class="chart-legend">— Идеальный темп &nbsp; — Фактические траты</p>
+      <button id="details-close" class="glass btn-main" type="button">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Modal: Reset confirmation -->
+  <div id="modal-reset" class="modal">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel glass">
+      <h3>Сбросить цикл</h3>
+      <p class="modal-hint">Вернуться к настройке. Текущий цикл будет заархивирован.</p>
+      <div class="modal-actions">
+        <button id="reset-cancel" class="glass btn-secondary" type="button">Отмена</button>
+        <button id="reset-confirm" class="glass btn-main" type="button">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Recurring expense -->
+  <div id="modal-recurring" class="modal">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel glass">
+      <h3>Регулярный расход</h3>
+      <label for="recurring-amount">Сумма</label>
+      <input type="text" id="recurring-amount" inputmode="numeric" placeholder="0">
+      <label for="recurring-frequency">Частота</label>
+      <select id="recurring-frequency">
+        <option value="daily">Ежедневно</option>
+        <option value="weekly">Еженедельно</option>
+        <option value="monthly">Ежемесячно</option>
+      </select>
+      <label for="recurring-comment">Комментарий (опционально)</label>
+      <input type="text" id="recurring-comment" placeholder="Необязательно">
+      <div class="modal-actions">
+        <button id="recurring-cancel" class="glass btn-secondary" type="button">Отмена</button>
+        <button id="recurring-save" class="glass btn-main" type="button">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
